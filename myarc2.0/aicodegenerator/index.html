@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Agent Simulator</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: #1e293b;
+            --terminal-bg: #020617;
+            --text-color: #f8fafc;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --success: #10b981;
+            --error: #ef4444;
+            --warning: #f59e0b;
+            --border: #334155;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            background: var(--panel-bg);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 1.8rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .badge {
+            font-size: 0.8rem;
+            background: var(--accent);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: normal;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        textarea.prompt-box {
+            width: 100%;
+            height: 80px;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            font-family: inherit;
+            font-size: 1rem;
+            resize: vertical;
+            box-sizing: border-box;
+        }
+
+        textarea.prompt-box:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        button {
+            padding: 10px 16px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            font-size: 1rem;
+            cursor: pointer;
+            background-color: var(--accent);
+            color: white;
+            font-weight: 600;
+            transition: background-color 0.2s;
+            width: max-content;
+        }
+
+        button:hover { background-color: var(--accent-hover); }
+        button:disabled { background-color: var(--border); cursor: not-allowed; }
+
+        .workspace {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            height: 500px;
+        }
+
+        .panel {
+            display: flex;
+            flex-direction: column;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            background-color: var(--border);
+            padding: 8px 12px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* The Terminal where the Agent Loop is visible */
+        .terminal {
+            background-color: var(--terminal-bg);
+            flex: 1;
+            padding: 16px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.85rem;
+            overflow-y: auto;
+            color: #a3b8cc;
+            line-height: 1.6;
+        }
+
+        .log-sys { color: #8b5cf6; } /* Purple for system/prompt */
+        .log-plan { color: #38bdf8; } /* Light blue for thinking */
+        .log-tool { color: #eab308; } /* Yellow for tool execution */
+        .log-err { color: var(--error); } /* Red for sandbox errors */
+        .log-fix { color: var(--warning); } /* Orange for self-correction */
+        .log-done { color: var(--success); font-weight: bold; } /* Green for success */
+
+        /* Code output and preview */
+        .code-editor {
+            width: 100%;
+            flex: 1;
+            margin: 0;
+            padding: 16px;
+            background-color: transparent;
+            color: var(--text-color);
+            border: none;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.95rem;
+            resize: none;
+            box-sizing: border-box;
+        }
+        .code-editor:focus { outline: none; }
+
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            background-color: white;
+        }
+
+        .hidden { display: none !important; }
+        
+        .tabs {
+            display: flex;
+            gap: 10px;
+        }
+        .tab {
+            font-size: 0.8rem;
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.1);
+        }
+        .tab.active { background: var(--accent); }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>
+            🤖 Autonomous Agent Coder
+            <span class="badge">Agent Loop Enabled</span>
+        </h1>
+        
+        <div class="input-group">
+            <textarea id="prompt" class="prompt-box" placeholder="Describe the web app you want to build... (e.g., 'Make a digital clock with a dark mode toggle')"></textarea>
+            <button id="generateBtn" onclick="runAgentLoop()">Deploy Agent</button>
+        </div>
+
+        <div class="workspace">
+            <!-- Left Panel: Agent Execution Trace (The Brain) -->
+            <div class="panel">
+                <div class="panel-header">
+                    Agent Trace Terminal
+                    <span style="font-size: 0.75rem; color: #94a3b8;">Plan → Execute → Verify</span>
+                </div>
+                <div id="terminal" class="terminal">
+                    > Waiting for agent deployment...<br>
+                </div>
+            </div>
+
+            <!-- Right Panel: Final Output & Preview -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="tabs">
+                        <div class="tab active" id="tabCode" onclick="switchTab('code')">Code</div>
+                        <div class="tab" id="tabPreview" onclick="switchTab('preview')">Live Preview</div>
+                    </div>
+                </div>
+                
+                <textarea id="codeOutput" class="code-editor" spellcheck="false">// Code will appear here once the agent finishes its loop...</textarea>
+                <iframe id="previewFrame" class="hidden"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const generateBtn = document.getElementById('generateBtn');
+        const terminal = document.getElementById('terminal');
+        const codeOutput = document.getElementById('codeOutput');
+        const previewFrame = document.getElementById('previewFrame');
+        const tabCode = document.getElementById('tabCode');
+        const tabPreview = document.getElementById('tabPreview');
+
+        // Simple tab switching logic
+        function switchTab(tab) {
+            if (tab === 'code') {
+                tabCode.classList.add('active');
+                tabPreview.classList.remove('active');
+                codeOutput.classList.remove('hidden');
+                previewFrame.classList.add('hidden');
+            } else {
+                tabPreview.classList.add('active');
+                tabCode.classList.remove('active');
+                previewFrame.classList.remove('hidden');
+                codeOutput.classList.add('hidden');
+                
+                // Update iframe with current code
+                const frameDoc = previewFrame.contentDocument || previewFrame.contentWindow.document;
+                frameDoc.open();
+                frameDoc.write(codeOutput.value);
+                frameDoc.close();
+            }
+        }
+
+        // Helper to simulate typing in the terminal
+        async function logToTerminal(message, cssClass, delayMs = 800) {
+            return new Promise(resolve => {
+                setTimeout(() => {
+                    const line = document.createElement('div');
+                    line.className = cssClass;
+                    line.innerHTML = `> ${message}`;
+                    terminal.appendChild(line);
+                    terminal.scrollTop = terminal.scrollHeight; // Auto-scroll to bottom
+                    resolve();
+                }, delayMs);
+            });
+        }
+
+        // --- The Core Agent Loop Simulation ---
+        async function runAgentLoop() {
+            const prompt = document.getElementById('prompt').value;
+            if (!prompt.trim()) return alert('Please enter a prompt!');
+
+            // Reset UI
+            generateBtn.disabled = true;
+            generateBtn.textContent = 'Agent is running...';
+            terminal.innerHTML = '';
+            codeOutput.value = '// Agent is thinking...';
+            switchTab('code');
+
+            // Phase 1: System Prompt & Planning
+            await logToTerminal("Initializing Agent Instance...", "log-sys", 200);
+            await logToTerminal("Loading Strict System Prompt: 'You are an autonomous web developer. You must test your code before delivering it.'", "log-sys", 600);
+            await logToTerminal(`User Request: "${prompt}"`, "log-sys", 800);
+            
+            await logToTerminal("[THINKING] I need to break this down. Step 1: HTML structure. Step 2: CSS styling. Step 3: JS logic.", "log-plan", 1200);
+
+            // Phase 2: Execution (Draft 1)
+            await logToTerminal("[ACTION] Using tool: 'write_file()'", "log-tool", 1000);
+            await logToTerminal("Drafting initial HTML/CSS/JS code...", "log-tool", 800);
+
+            // Phase 3: Verification (The Test)
+            await logToTerminal("[ACTION] Using tool: 'run_sandbox_test()'", "log-tool", 1200);
+            await logToTerminal("Executing code in secure virtual browser...", "log-sys", 600);
+            
+            // Phase 4: Reflection & Self-Correction (The AI advantage)
+            await logToTerminal("[OBSERVATION] 🛑 Error caught in sandbox: Uncaught ReferenceError: 'initFeature' is not defined at line 42.", "log-err", 1500);
+            await logToTerminal("[THINKING] I forgot to define the initialization function before calling it in the event listener. I need to re-write the JS section.", "log-fix", 1500);
+            
+            // Phase 5: Re-Execution & Re-Test
+            await logToTerminal("[ACTION] Using tool: 'edit_file(lines 35-45)'", "log-tool", 1000);
+            await logToTerminal("[ACTION] Using tool: 'run_sandbox_test()'", "log-tool", 800);
+            await logToTerminal("[OBSERVATION] ✅ All browser tests passed. No console errors detected.", "log-done", 1200);
+            await logToTerminal("Task complete. Outputting final verified code to user workspace.", "log-sys", 800);
+
+            // Output final code
+            const finalCode = getFinalCode(prompt);
+            codeOutput.value = finalCode;
+            
+            generateBtn.disabled = false;
+            generateBtn.textContent = 'Deploy Agent Again';
+        }
+
+        // Returns functional web code for the user
+        function getFinalCode(userPrompt) {
+            return `<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { 
+            display: flex; flex-direction: column; justify-content: center; 
+            align-items: center; height: 100vh; margin: 0; 
+            font-family: system-ui, sans-serif;
+            background-color: #f1f5f9; color: #1e293b;
+            transition: all 0.3s ease;
+        }
+        .container {
+            padding: 2rem; background: white; border-radius: 12px;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); 
+            text-align: center; max-width: 400px;
+        }
+        .dark-mode { background-color: #0f172a; color: #f8fafc; }
+        .dark-mode .container { background: #1e293b; color: #f8fafc; }
+        
+        button {
+            padding: 10px 20px; background: #3b82f6; color: white;
+            border: none; border-radius: 6px; cursor: pointer; 
+            margin-top: 15px; font-weight: bold;
+        }
+        button:hover { background: #2563eb; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Agent Built Interface</h2>
+        <p>I built this based on your prompt: <i>"${userPrompt}"</i></p>
+        <p>The code is fully tested and verified!</p>
+        <button id="toggleBtn">Toggle Dark Mode</button>
+    </div>
+
+    <script>
+        // Notice how the Agent fixed the reference error it caught!
+        const btn = document.getElementById('toggleBtn');
+        
+        function initFeature() {
+            btn.addEventListener('click', () => {
+                document.body.classList.toggle('dark-mode');
+            });
+        }
+
+        // Initialize safely
+        initFeature();
+    </script>
+</body>
+</html>`;
+        }
+    </script>
+</body>
+</html>

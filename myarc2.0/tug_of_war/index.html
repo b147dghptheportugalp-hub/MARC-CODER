@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Tug of War 3D - Ultimate Arcade Edition</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#03050a;color:#fff;touch-action:none}
+body{display:flex;align-items:center;justify-content:center}
+
+#game{
+  width:100%;height:100%;max-width:1100px;display:flex;flex-direction:column;
+  background:#070a14;box-shadow:0 0 60px rgba(0,0,0,0.95);position:relative;overflow:hidden
+}
+
+/* Header UI */
+header{
+  padding:12px 20px;display:flex;justify-content:space-between;align-items:center;gap:15px;
+  background:rgba(5,8,18,0.75);border-bottom:1px solid rgba(255,255,255,0.08);z-index:10;backdrop-filter:blur(10px)
+}
+h1{
+  font-size:clamp(18px,4vw,26px);margin:0;font-weight:900;letter-spacing:1.5px;
+  background:linear-gradient(90deg,#00f2fe,#4facfe);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 2px 10px rgba(0,242,254,0.4))
+}
+.score-board{
+  display:flex;align-items:center;gap:12px;background:rgba(0,0,0,0.5);
+  padding:6px 16px;border-radius:999px;border:1px solid rgba(255,255,255,0.12);font-weight:800;font-size:14px
+}
+.score-p1{color:#00f2fe;text-shadow:0 0 8px rgba(0,242,254,0.5)}
+.score-p2{color:#ff0844;text-shadow:0 0 8px rgba(255,8,68,0.5)}
+
+/* 3D Canvas Arena Container */
+#arena{
+  position:relative;flex:1;min-height:0;margin:10px;border:2px solid rgba(255,255,255,0.12);
+  border-radius:24px;overflow:hidden;background:#000;box-shadow:inset 0 0 50px rgba(0,0,0,0.9)
+}
+#threeCanvas{width:100%;height:100%;display:block}
+
+/* Overlay HUD elements inside Arena */
+#status{
+  position:absolute;left:50%;top:18px;transform:translateX(-50%);z-index:5;
+  background:rgba(8,12,24,0.85);border:1px solid rgba(255,255,255,0.2);
+  padding:8px 24px;border-radius:999px;font-weight:800;white-space:nowrap;
+  font-size:clamp(12px,3.2vw,16px);backdrop-filter:blur(8px);box-shadow:0 8px 25px rgba(0,0,0,0.6);
+  letter-spacing:0.5px
+}
+
+#combo{
+  position:absolute;left:50%;top:65px;transform:translateX(-50%);z-index:6;
+  font-weight:900;font-size:26px;opacity:0;transition:opacity 0.15s, transform 0.1s;
+  text-shadow:0 0 12px rgba(255,215,0,0.8);color:#ffd700;pointer-events:none
+}
+
+/* Modals & Overlays */
+#overlay{
+  position:absolute;inset:0;z-index:20;background:rgba(4,6,14,0.88);backdrop-filter:blur(12px);
+  display:flex;align-items:center;justify-content:center;padding:20px
+}
+.card{
+  width:min(500px,100%);background:linear-gradient(145deg,#121a30,#0a0f1d);
+  border:1px solid rgba(0,242,254,0.3);border-radius:28px;padding:28px;text-align:center;
+  box-shadow:0 20px 60px rgba(0,0,0,0.9),0 0 30px rgba(0,242,254,0.15)
+}
+.card h2{
+  font-size:clamp(24px,5.5vw,32px);margin:0 0 8px;
+  background:linear-gradient(90deg,#fff,#8ab4f8);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent
+}
+.card p{opacity:0.85;font-size:14.5px;margin-bottom:16px;line-height:1.5}
+
+.controls-info{
+  background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);
+  border-radius:16px;padding:12px 16px;margin:14px 0;text-align:left;font-size:13px;line-height:1.6
+}
+.controls-info b{color:#00f2fe}
+
+.mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.menu-btn{
+  height:52px;font-size:15px;font-weight:800;background:rgba(255,255,255,0.05);
+  border:2px solid rgba(255,255,255,0.1);border-radius:14px;color:#fff;cursor:pointer;transition:all 0.15s
+}
+.menu-btn.active{border-color:#00f2fe;background:rgba(0,242,254,0.2);box-shadow:0 0 20px rgba(0,242,254,0.3)}
+
+.difficulty-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.diff-btn{
+  height:48px;font-size:14px;font-weight:800;background:rgba(255,255,255,0.05);
+  border:2px solid rgba(255,255,255,0.1);border-radius:12px;color:#fff;cursor:pointer
+}
+.diff-btn.active{border-color:#00f2fe;background:rgba(0,242,254,0.2);box-shadow:0 0 16px rgba(0,242,254,0.25)}
+
+.start-btn{
+  height:58px;width:100%;background:linear-gradient(135deg,#00f2fe,#4facfe);font-size:19px;font-weight:900;
+  border:0;border-radius:16px;color:#03050a;cursor:pointer;box-shadow:0 8px 25px rgba(0,242,254,0.4);
+  transition:transform 0.08s,filter 0.1s
+}
+.start-btn:active{transform:scale(0.97);filter:brightness(1.1)}
+
+/* Controls & Footer Buttons */
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:10px 14px 14px}
+button.action-btn{
+  border:0;border-radius:20px;color:#fff;font-weight:900;font-size:clamp(18px,4.5vw,26px);
+  height:clamp(70px,15vh,105px);box-shadow:inset 0 -5px rgba(0,0,0,0.4),0 8px 20px rgba(0,0,0,0.5);
+  cursor:pointer;user-select:none;transition:transform 0.05s,filter 0.1s
+}
+#leftBtn{background:linear-gradient(135deg,#00c6ff,#0072ff);text-shadow:0 2px 4px rgba(0,0,0,0.5)}
+#rightBtn{background:linear-gradient(135deg,#ff416c,#ff4b2b);text-shadow:0 2px 4px rgba(0,0,0,0.5)}
+button.action-btn:active{transform:scale(0.95);filter:brightness(1.2)}
+
+footer{display:flex;justify-content:center;gap:10px;padding:0 14px 14px}
+.footer-btn{
+  height:40px;padding:0 20px;font-size:13px;font-weight:700;background:rgba(255,255,255,0.06);
+  border:1px solid rgba(255,255,255,0.12);border-radius:10px;color:#fff;cursor:pointer
+}
+
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="game">
+  <header>
+    <h1>🪢 TUG OF WAR 3D</h1>
+    <div class="score-board">
+      <span class="score-p1" id="scoreP1">P1: 0</span>
+      <span>-</span>
+      <span class="score-p2" id="scoreP2">CPU: 0</span>
+    </div>
+  </header>
+
+  <div id="arena">
+    <canvas id="threeCanvas"></canvas>
+    <div id="status">Tap your button as fast as you can!</div>
+    <div id="combo">COMBO ×1!</div>
+
+    <div id="overlay">
+      <div class="card">
+        <div id="mainMenuCard">
+          <h2>🪢 Tug of War 3D</h2>
+          <p>Rapidly mash your button to overpower your rival and pull them across the arena line!</p>
+          <div class="controls-info">
+            <div>⌨️ <b>PC Controls:</b> Player 1 = <b>E</b> (or A / ←) | Player 2 = <b>P</b> (or L / →)</div>
+            <div style="margin-top:4px;">📱 <b>Mobile:</b> Tap the giant action buttons below</div>
+          </div>
+          <div class="mode-grid">
+            <button id="cpuMenuBtn" class="menu-btn active">🤖 VS CPU</button>
+            <button id="pvpMenuBtn" class="menu-btn">👥 2 PLAYER</button>
+          </div>
+          <button id="start" class="start-btn">START GAME</button>
+        </div>
+
+        <div id="cpuDifficultyCard" class="hidden">
+          <h2>🤖 Choose AI Difficulty</h2>
+          <p>Select your computer opponent's pulling power:</p>
+          <div class="difficulty-grid">
+            <button id="diffEasy" class="diff-btn">Easy</button>
+            <button id="diffNormal" class="diff-btn active">Normal</button>
+            <button id="diffHard" class="diff-btn">Hard</button>
+            <button id="diffImpossible" class="diff-btn" style="color:#ff416c;border-color:rgba(255,65,108,0.5)">🔥 Impossible</button>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:16px;">
+            <button id="cpuBackBtn" class="footer-btn" style="flex:1;height:48px">⬅ Back</button>
+            <button id="cpuStartBtn" class="start-btn" style="flex:2;height:48px;font-size:17px">START MATCH</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="leftBtn" class="action-btn">👊 P1 PULL!</button>
+    <button id="rightBtn" class="action-btn">PULL! P2 👊</button>
+  </div>
+
+  <footer>
+    <button id="restart" class="footer-btn">↻ Restart Series</button>
+    <button id="sound" class="footer-btn">🔊 Sound</button>
+  </footer>
+</div>
+
+<script>
+// ==========================================
+// GAME STATE & CONFIGURATION
+// ==========================================
+let ropePosition = 0;          // -1.0 (P1 Wins) to +1.0 (P2 Wins)
+let isGameRunning = false;
+let gameMode = 'cpu';          // 'cpu' or 'pvp'
+let cpuDifficulty = 'normal';
+let scoreP1 = 0;
+let scoreP2 = 0;
+let comboP1 = 0;
+let comboP2 = 0;
+let lastTapTimeL = 0;
+let lastTapTimeR = 0;
+let cpuLoopTimer = null;
+let soundEnabled = true;
+let audioContext = null;
+
+// Camera shake intensity
+let cameraShake = 0;
+
+// DOM Elements
+const statusEl = document.getElementById('status');
+const comboEl = document.getElementById('combo');
+const overlayEl = document.getElementById('overlay');
+const startBtn = document.getElementById('start');
+const cpuStartBtn = document.getElementById('cpuStartBtn');
+const cpuMenuBtn = document.getElementById('cpuMenuBtn');
+const pvpMenuBtn = document.getElementById('pvpMenuBtn');
+const mainMenuCard = document.getElementById('mainMenuCard');
+const cpuDifficultyCard = document.getElementById('cpuDifficultyCard');
+const cpuBackBtn = document.getElementById('cpuBackBtn');
+const diffEasy = document.getElementById('diffEasy');
+const diffNormal = document.getElementById('diffNormal');
+const diffHard = document.getElementById('diffHard');
+const diffImpossible = document.getElementById('diffImpossible');
+const leftBtn = document.getElementById('leftBtn');
+const rightBtn = document.getElementById('rightBtn');
+const restartBtn = document.getElementById('restart');
+const soundBtn = document.getElementById('sound');
+const scoreP1El = document.getElementById('scoreP1');
+const scoreP2El = document.getElementById('scoreP2');
+
+// ==========================================
+// THREE.JS 3D ENGINE & SCENE SETUP
+// ==========================================
+const container = document.getElementById('arena');
+const canvas = document.getElementById('threeCanvas');
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x050814, 0.04);
+
+const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+const baseCameraPos = new THREE.Vector3(0, 3.8, 9.5);
+camera.position.copy(baseCameraPos);
+camera.lookAt(0, 1.2, 0);
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(container.clientWidth, container.clientHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+// Lighting setup
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+scene.add(ambientLight);
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+dirLight.position.set(5, 12, 8);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 1024;
+dirLight.shadow.mapSize.height = 1024;
+scene.add(dirLight);
+
+// Neon Accent Spotlights
+const blueLight = new THREE.PointLight(0x00f2fe, 3, 12);
+blueLight.position.set(-4, 3, 2);
+scene.add(blueLight);
+
+const redLight = new THREE.PointLight(0xff0844, 3, 12);
+redLight.position.set(4, 3, 2);
+scene.add(redLight);
+
+// Stage Floor / Grid
+const floorGeo = new THREE.PlaneGeometry(30, 20);
+const floorMat = new THREE.MeshStandardMaterial({ 
+  color: 0x0a0f24, 
+  roughness: 0.2, 
+  metalness: 0.8 
+});
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const gridHelper = new THREE.GridHelper(30, 30, 0x00f2fe, 0x1e294a);
+gridHelper.position.y = 0.01;
+scene.add(gridHelper);
+
+// Center Danger Zone Lines
+const lineGeo = new THREE.BoxGeometry(0.08, 0.02, 8);
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const centerLine = new THREE.Mesh(lineGeo, lineMat);
+scene.add(centerLine);
+
+const p1Boundary = new THREE.Mesh(lineGeo, new THREE.MeshBasicMaterial({ color: 0x00f2fe }));
+p1Boundary.position.x = -2.8;
+scene.add(p1Boundary);
+
+const p2Boundary = new THREE.Mesh(lineGeo, new THREE.MeshBasicMaterial({ color: 0xff0844 }));
+p2Boundary.position.x = 2.8;
+scene.add(p2Boundary);
+
+// Floating Atmospheric Dust Particles
+const particleGeo = new THREE.BufferGeometry();
+const particleCount = 120;
+const posArray = new Float32Array(particleCount * 3);
+for(let i=0; i<particleCount*3; i+=3) {
+  posArray[i] = (Math.random() - 0.5) * 16;
+  posArray[i+1] = Math.random() * 6;
+  posArray[i+2] = (Math.random() - 0.5) * 10;
+}
+particleGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+const particleMat = new THREE.PointsMaterial({ size: 0.06, color: 0x4facfe, transparent: true, opacity: 0.6 });
+const particleSystem = new THREE.Points(particleGeo, particleMat);
+scene.add(particleSystem);
+
+// ==========================================
+// 3D CHARACTER CREATOR FUNCTIONS
+// ==========================================
+function createCharacter(colorHex) {
+  const group = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.3, metalness: 0.4 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x111525, roughness: 0.5 });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+  // Body
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.25, 0.9, 12), mat);
+  torso.position.y = 0.85;
+  torso.castShadow = true;
+  group.add(torso);
+
+  // Head
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16), mat);
+  head.position.y = 1.55;
+  head.castShadow = true;
+  group.add(head);
+
+  // Eyes
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
+  eyeL.position.set(0.12, 1.6, 0.28);
+  const eyeR = eyeL.clone();
+  eyeR.position.x = -0.12;
+  group.add(eyeL); group.add(eyeR);
+
+  // Arms holding rope
+  const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.65), darkMat);
+  armL.position.set(0.25, 1.0, 0.3);
+  armL.rotation.x = Math.PI / 3;
+  const armR = armL.clone();
+  armR.position.x = -0.25;
+  group.add(armL); group.add(armR);
+
+  // Legs
+  const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.08, 0.8), darkMat);
+  legL.position.set(0.18, 0.4, 0);
+  const legR = legL.clone();
+  legR.position.x = -0.18;
+  group.add(legL); group.add(legR);
+
+  return group;
+}
+
+const p1Mesh = createCharacter(0x00f2fe);
+const p2Mesh = createCharacter(0xff0844);
+
+p1Mesh.position.set(-3.8, 0, 0);
+p1Mesh.rotation.y = Math.PI / 2;
+
+p2Mesh.position.set(3.8, 0, 0);
+p2Mesh.rotation.y = -Math.PI / 2;
+
+scene.add(p1Mesh);
+scene.add(p2Mesh);
+
+// 3D Dynamic Rope & Flag
+const ropeCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-3.5, 0.95, 0.3),
+  new THREE.Vector3(0, 0.85, 0.3),
+  new THREE.Vector3(3.5, 0.95, 0.3)
+]);
+const ropeGeo = new THREE.TubeGeometry(ropeCurve, 32, 0.05, 8, false);
+const ropeMat = new THREE.MeshStandardMaterial({ color: 0xd4a359, roughness: 0.8 });
+const ropeMesh = new THREE.Mesh(ropeGeo, ropeMat);
+ropeMesh.castShadow = true;
+scene.add(ropeMesh);
+
+// Center Ribbon/Flag
+const flagGeo = new THREE.ConeGeometry(0.18, 0.4, 8);
+const flagMat = new THREE.MeshBasicMaterial({ color: 0xffd700 });
+const flagMesh = new THREE.Mesh(flagGeo, flagMat);
+flagMesh.rotation.z = Math.PI;
+flagMesh.position.set(0, 1.1, 0.3);
+scene.add(flagMesh);
+
+// ==========================================
+// AUDIO SYNTHESIZER
+// ==========================================
+function playBeep(frequency = 500, duration = 0.04) {
+  if (!soundEnabled) return;
+  try {
+    audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    osc.frequency.value = frequency;
+    osc.type = 'square';
+    gainNode.gain.value = 0.035;
+    osc.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    osc.start();
+    gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+    osc.stop(audioContext.currentTime + duration);
+  } catch (e) {}
+}
+
+// ==========================================
+// MENU NAVIGATION LOGIC
+// ==========================================
+cpuMenuBtn.onclick = () => {
+  gameMode = 'cpu';
+  cpuMenuBtn.classList.add('active');
+  pvpMenuBtn.classList.remove('active');
+  scoreP2El.textContent = 'CPU: ' + scoreP2;
+  mainMenuCard.classList.add('hidden');
+  cpuDifficultyCard.classList.remove('hidden');
+};
+
+cpuBackBtn.onclick = () => {
+  cpuDifficultyCard.classList.add('hidden');
+  mainMenuCard.classList.remove('hidden');
+};
+
+pvpMenuBtn.onclick = () => {
+  gameMode = 'pvp';
+  cpuMenuBtn.classList.remove('active');
+  pvpMenuBtn.classList.add('active');
+  scoreP2El.textContent = 'P2: ' + scoreP2;
+};
+
+function updateDifficultySelection(diff) {
+  cpuDifficulty = diff;
+  diffEasy.classList.toggle('active', diff === 'easy');
+  diffNormal.classList.toggle('active', diff === 'normal');
+  diffHard.classList.toggle('active', diff === 'hard');
+  diffImpossible.classList.toggle('active', diff === 'impossible');
+}
+
+diffEasy.onclick = () => updateDifficultySelection('easy');
+diffNormal.onclick = () => updateDifficultySelection('normal');
+diffHard.onclick = () => updateDifficultySelection('hard');
+diffImpossible.onclick = () => updateDifficultySelection('impossible');
+
+// ==========================================
+// GAMEPLAY CORE LOGIC
+// ==========================================
+function resetRound() {
+  ropePosition = 0;
+  comboP1 = 0;
+  comboP2 = 0;
+  isGameRunning = true;
+  overlayEl.classList.add('hidden');
+  statusEl.textContent = gameMode === 'cpu' ? `Match vs ${cpuDifficulty.toUpperCase()} CPU!` : 'First to pull wins!';
+  
+  // Reset meshes
+  p1Mesh.position.set(-3.8, 0, 0);
+  p2Mesh.position.set(3.8, 0, 0);
+  p1Mesh.rotation.z = 0;
+  p2Mesh.rotation.z = 0;
+}
+
+function pullRope(side) {
+  if (!isGameRunning) return;
+  const currentTime = performance.now();
+
+  if (side === 'L') {
+    comboP1 = (currentTime - lastTapTimeL < 450) ? Math.min(comboP1 + 1, 15) : 1;
+    lastTapTimeL = currentTime;
+    ropePosition -= 0.024 + Math.min(comboP1, 10) * 0.0018;
+
+    // Lean P1 back on pull
+    p1Mesh.rotation.z = 0.25;
+    setTimeout(() => p1Mesh.rotation.z = 0, 90);
+
+    if (comboP1 > 2) {
+      comboEl.textContent = 'P1 COMBO ×' + comboP1 + '!';
+      comboEl.style.opacity = 1;
+      comboEl.style.transform = 'translateX(-50%) scale(1.1)';
+      clearTimeout(window.comboTimeoutL);
+      window.comboTimeoutL = setTimeout(() => {
+        comboEl.style.opacity = 0;
+        comboEl.style.transform = 'translateX(-50%) scale(1.0)';
+      }, 350);
+    }
+    playBeep(420 + comboP1 * 20);
+
+  } else {
+    comboP2 = (currentTime - lastTapTimeR < 450) ? Math.min(comboP2 + 1, 15) : 1;
+    lastTapTimeR = currentTime;
+    ropePosition += 0.024 + Math.min(comboP2, 10) * 0.0018;
+
+    // Lean P2 back on pull
+    p2Mesh.rotation.z = -0.25;
+    setTimeout(() => p2Mesh.rotation.z = 0, 90);
+
+    if (comboP2 > 2) {
+      comboEl.textContent = (gameMode === 'cpu' ? 'CPU' : 'P2') + ' COMBO ×' + comboP2 + '!';
+      comboEl.style.opacity = 1;
+      comboEl.style.transform = 'translateX(-50%) scale(1.1)';
+      clearTimeout(window.comboTimeoutR);
+      window.comboTimeoutR = setTimeout(() => {
+        comboEl.style.opacity = 0;
+        comboEl.style.transform = 'translateX(-50%) scale(1.0)';
+      }, 350);
+    }
+    playBeep(520 + comboP2 * 20);
+  }
+
+  cameraShake = 0.08;
+  ropePosition = Math.max(-1, Math.min(1, ropePosition));
+  checkWinCondition();
+}
+
+function checkWinCondition() {
+  if (ropePosition <= -1 || ropePosition >= 1) {
+    isGameRunning = false;
+    clearTimeout(cpuLoopTimer);
+
+    const winnerName = ropePosition < 0 ? 'PLAYER 1' : (gameMode === 'cpu' ? 'CPU' : 'PLAYER 2');
+    if (ropePosition < 0) {
+      scoreP1++;
+      scoreP1El.textContent = 'P1: ' + scoreP1;
+    } else {
+      scoreP2++;
+      scoreP2El.textContent = (gameMode === 'cpu' ? 'CPU' : 'P2') + ': ' + scoreP2;
+    }
+
+    statusEl.textContent = '🏆 ' + winnerName + ' WINS THE ROUND!';
+    cameraShake = 0.3;
+    playBeep(ropePosition < 0 ? 250 : 850, 0.25);
+
+    setTimeout(() => showWinModal(winnerName), 1200);
+  }
+}
+
+function showWinModal(winner) {
+  overlayEl.classList.remove('hidden');
+  cpuDifficultyCard.classList.add('hidden');
+  mainMenuCard.classList.remove('hidden');
+  overlayEl.querySelector('h2').textContent = '🏆 ' + winner + ' WINS!';
+  overlayEl.querySelector('p').textContent = `Series Score — P1: ${scoreP1} | ${gameMode === 'cpu' ? 'CPU' : 'P2'}: ${scoreP2}`;
+  startBtn.textContent = 'NEXT ROUND ➔';
+}
+
+// ==========================================
+// CPU AI BEHAVIOR LOGIC
+// ==========================================
+function runCpuAi() {
+  if (!isGameRunning || gameMode !== 'cpu') return;
+
+  if (cpuDifficulty === 'easy') {
+    if (Math.random() < 0.038) pullRope('R');
+    cpuLoopTimer = setTimeout(runCpuAi, 110 + Math.random() * 80);
+  } 
+  else if (cpuDifficulty === 'normal') {
+    const aggressiveness = 0.07 + Math.max(0, ropePosition) * 0.035;
+    if (Math.random() < aggressiveness) pullRope('R');
+    cpuLoopTimer = setTimeout(runCpuAi, 50 + Math.random() * 70);
+  } 
+  else if (cpuDifficulty === 'hard') {
+    const aggressiveness = 0.15 + Math.max(0, ropePosition) * 0.05;
+    if (Math.random() < aggressiveness) pullRope('R');
+    cpuLoopTimer = setTimeout(runCpuAi, 30 + Math.random() * 45);
+  } 
+  else if (cpuDifficulty === 'impossible') {
+    pullRope('R');
+    cpuLoopTimer = setTimeout(runCpuAi, 95);
+  }
+}
+
+// ==========================================
+// EVENT LISTENERS & BINDINGS
+// ==========================================
+function startGameAction() {
+  gameMode = pvpMenuBtn.classList.contains('active') ? 'pvp' : 'cpu';
+  scoreP2El.textContent = (gameMode === 'cpu' ? 'CPU' : 'P2') + ': ' + scoreP2;
+  resetRound();
+  clearTimeout(cpuLoopTimer);
+  if (gameMode === 'cpu') runCpuAi();
+}
+
+startBtn.onclick = startGameAction;
+cpuStartBtn.onclick = startGameAction;
+
+function bindButton(btn, side) {
+  const triggerAction = (e) => {
+    e.preventDefault();
+    pullRope(side);
+  };
+  btn.addEventListener('pointerdown', triggerAction, { passive: false });
+  btn.addEventListener('touchstart', triggerAction, { passive: false });
+}
+bindButton(leftBtn, 'L');
+bindButton(rightBtn, 'R');
+
+restartBtn.onclick = () => {
+  scoreP1 = 0;
+  scoreP2 = 0;
+  scoreP1El.textContent = 'P1: 0';
+  scoreP2El.textContent = (gameMode === 'cpu' ? 'CPU' : 'P2') + ': 0';
+  overlayEl.querySelector('h2').textContent = '🪢 Tug of War 3D';
+  overlayEl.querySelector('p').textContent = 'Rapidly mash your button to overpower your rival and pull them across the arena line!';
+  startBtn.textContent = 'START GAME';
+  cpuDifficultyCard.classList.add('hidden');
+  mainMenuCard.classList.remove('hidden');
+  isGameRunning = false;
+  clearTimeout(cpuLoopTimer);
+  ropePosition = 0;
+};
+
+soundBtn.onclick = () => {
+  soundEnabled = !soundEnabled;
+  soundBtn.textContent = soundEnabled ? '🔊 Sound' : '🔇 Sound';
+  playBeep();
+};
+
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyE' || e.code === 'KeyA' || e.code === 'ArrowLeft') pullRope('L');
+  if (e.code === 'KeyP' || e.code === 'KeyL' || e.code === 'ArrowRight') pullRope('R');
+  if (e.code === 'Space' && !isGameRunning) startGameAction();
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = container.clientWidth / container.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(container.clientWidth, container.clientHeight);
+});
+
+// ==========================================
+// MAIN 3D ANIMATION & RENDER LOOP
+// ==========================================
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const elapsedTime = clock.getElapsedTime();
+
+  // Floating dust animation
+  const positions = particleSystem.geometry.attributes.position.array;
+  for(let i = 1; i < particleCount * 3; i += 3) {
+    positions[i] -= 0.005;
+    if (positions[i] < 0) positions[i] = 6;
+  }
+  particleSystem.geometry.attributes.position.needsUpdate = true;
+
+  // Calculate 3D Tug positions based on ropePosition scale (-1 to +1 -> -2.8 to +2.8 units)
+  const flagX = ropePosition * 2.8;
+  const p1X = -3.8 + flagX * 0.65;
+  const p2X = 3.8 + flagX * 0.65;
+
+  p1Mesh.position.x = THREE.MathUtils.lerp(p1Mesh.position.x, p1X, 0.2);
+  p2Mesh.position.x = THREE.MathUtils.lerp(p2Mesh.position.x, p2X, 0.2);
+
+  // Slight idle/strain breathing bobbing
+  p1Mesh.position.y = Math.sin(elapsedTime * 6) * 0.03;
+  p2Mesh.position.y = Math.cos(elapsedTime * 6) * 0.03;
+
+  // Update Rope 3D Curve
+  const p1RopeHand = new THREE.Vector3(p1Mesh.position.x + 0.3, 0.95, 0.3);
+  const p2RopeHand = new THREE.Vector3(p2Mesh.position.x - 0.3, 0.95, 0.3);
+  const centerSag = 0.85 - Math.abs(ropePosition) * 0.1; // tighten sagging center when pulled
+
+  ropeCurve.points[0].copy(p1RopeHand);
+  ropeCurve.points[1].set(flagX, centerSag, 0.3);
+  ropeCurve.points[2].copy(p2RopeHand);
+
+  ropeMesh.geometry.dispose();
+  ropeMesh.geometry = new THREE.TubeGeometry(ropeCurve, 32, 0.05, 8, false);
+
+  // Update Flag Position
+  flagMesh.position.set(flagX, centerSag + 0.25, 0.3);
+  flagMesh.rotation.y = elapsedTime * 2;
+
+  // Dynamic Camera Movement & Shake
+  camera.position.x = baseCameraPos.x + flagX * 0.35;
+  if (cameraShake > 0) {
+    camera.position.x += (Math.random() - 0.5) * cameraShake;
+    camera.position.y = baseCameraPos.y + (Math.random() - 0.5) * cameraShake;
+    cameraShake = Math.max(0, cameraShake - 0.015);
+  } else {
+    camera.position.y = THREE.MathUtils.lerp(camera.position.y, baseCameraPos.y, 0.1);
+  }
+  camera.lookAt(flagX * 0.2, 1.1, 0);
+
+  renderer.render(scene, camera);
+}
+
+animate();
+</script>
+</body>
+</html>
